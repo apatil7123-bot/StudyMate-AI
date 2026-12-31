@@ -1,0 +1,6 @@
+{
+  "name": "GenAI Study Assistant",
+  "description": "An AI-powered study assistant for college students offering step-by-step topic explanations, smart revision notes, interactive MCQ quizzes, and a doubt solver.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

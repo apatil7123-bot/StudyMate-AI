@@ -1,3 +1,4 @@
+
 import "dotenv/config";
 import express from "express";
 import type { Request, Response } from "express";
@@ -16,6 +17,7 @@ app.use(express.json({ limit: "2mb" }));
 
 function getGeminiClient(): GoogleGenAI {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
+
   if (!apiKey) {
     const err = new Error(
       "Gemini API key is not configured. Please add GEMINI_API_KEY in Settings > Secrets."
@@ -23,6 +25,7 @@ function getGeminiClient(): GoogleGenAI {
     (err as Error & { statusCode?: number }).statusCode = 500;
     throw err;
   }
+
   return new GoogleGenAI({
     apiKey,
     httpOptions: { headers: { "User-Agent": "aistudio-build" } },
@@ -30,49 +33,75 @@ function getGeminiClient(): GoogleGenAI {
 }
 
 function getFriendlyError(error: unknown): { status: number; message: string } {
-  const errObj = error as { status?: number; statusCode?: number; message?: string };
-  const rawMessage = errObj?.message || "Something went wrong while contacting Gemini AI.";
+  const errObj = error as {
+    status?: number;
+    statusCode?: number;
+    message?: string;
+  };
+
+  const rawMessage =
+    errObj?.message || "Something went wrong while contacting Gemini AI.";
+
   const status = errObj?.statusCode || errObj?.status || 500;
   const lower = rawMessage.toLowerCase();
 
   if (lower.includes("gemini_api_key") || lower.includes("not configured")) {
     return {
       status: 500,
-      message: "Gemini API key is missing on the server. Please check Settings > Secrets.",
+      message:
+        "Gemini API key is missing on the server. Please check Settings > Secrets.",
     };
   }
-  if (status === 403 || lower.includes("permission_denied") || lower.includes("api_key_invalid")) {
+
+  if (
+    status === 403 ||
+    lower.includes("permission_denied") ||
+    lower.includes("api_key_invalid")
+  ) {
     return {
       status: 403,
       message:
         "The Gemini API key was rejected. Please verify your API key in Settings > Secrets and try again.",
     };
   }
-  if (status === 429 || lower.includes("resource_exhausted") || lower.includes("quota")) {
+
+  if (
+    status === 429 ||
+    lower.includes("resource_exhausted") ||
+    lower.includes("quota")
+  ) {
     return {
       status: 429,
       message:
         "AI rate limit or quota reached. Please wait a moment and try again, or check your key quota in Settings > Secrets.",
     };
   }
+
   if (status === 404 || lower.includes("not_found")) {
     return {
       status: 404,
-      message: "The configured Gemini model could not be found. Please try again later.",
+      message:
+        "The configured Gemini model could not be found. Please try again later.",
     };
   }
+
   return {
     status: status >= 400 && status < 600 ? status : 500,
-    message: rawMessage.length > 220 ? rawMessage.slice(0, 220) + "…" : rawMessage,
+    message: rawMessage.length > 220
+      ? rawMessage.slice(0, 220) + "…"
+      : rawMessage,
   };
 }
 
 function extractJsonText(rawText: string | undefined): string {
   const trimmed = (rawText || "").trim();
+
   if (!trimmed) {
     throw new Error("Gemini returned an empty response. Please try again.");
   }
+
   const fencedMatch = trimmed.match(/^```(?:json)?\s*([\s\S]*?)\s*```$/i);
+
   return fencedMatch ? fencedMatch[1].trim() : trimmed;
 }
 
@@ -103,15 +132,25 @@ async function runStructuredInteraction<T>(params: {
       });
 
       const jsonText = extractJsonText(interaction.output_text);
+
       return JSON.parse(jsonText) as T;
     } catch (err) {
+      // Log the actual Gemini error in Render logs
+      console.error("GEMINI API ERROR:", err);
+
       lastError = err;
+
       const errObj = err as { status?: number };
-      const retryable = errObj?.status === 500 || errObj?.status === 503;
+      const retryable =
+        errObj?.status === 500 || errObj?.status === 503;
+
       if (!retryable || attempt === 1) {
         throw err;
       }
-      await new Promise((resolve) => setTimeout(resolve, 600 * (attempt + 1)));
+
+      await new Promise((resolve) =>
+        setTimeout(resolve, 600 * (attempt + 1))
+      );
     }
   }
 
@@ -121,8 +160,12 @@ async function runStructuredInteraction<T>(params: {
 // 1. AI Topic Explainer
 app.post("/api/explain", async (req: Request, res: Response) => {
   try {
-    const topic = typeof req.body?.topic === "string" ? req.body.topic.trim() : "";
-    const subject = typeof req.body?.subject === "string" ? req.body.subject.trim() : "";
+    const topic =
+      typeof req.body?.topic === "string" ? req.body.topic.trim() : "";
+
+    const subject =
+      typeof req.body?.subject === "string" ? req.body.subject.trim() : "";
+
     const level =
       req.body?.level === "intermediate" || req.body?.level === "exam"
         ? req.body.level
@@ -132,8 +175,11 @@ app.post("/api/explain", async (req: Request, res: Response) => {
       res.status(400).json({ error: "Please enter a topic to explain." });
       return;
     }
+
     if (topic.length > 500) {
-      res.status(400).json({ error: "Please keep the topic under 500 characters." });
+      res.status(400).json({
+        error: "Please keep the topic under 500 characters.",
+      });
       return;
     }
 
@@ -162,9 +208,18 @@ app.post("/api/explain", async (req: Request, res: Response) => {
         type: "object",
         properties: {
           title: { type: "string", description: "Clean topic title." },
-          levelLabel: { type: "string", description: "Short readable label such as Beginner Guide, College Level, or Exam-Ready Summary." },
-          summary: { type: "string", description: "A 2 to 3 sentence plain-English overview." },
-          analogy: { type: "string", description: "A relatable everyday analogy explaining the core idea." },
+          levelLabel: {
+            type: "string",
+            description: "Short readable label such as Beginner Guide, College Level, or Exam-Ready Summary.",
+          },
+          summary: {
+            type: "string",
+            description: "A 2 to 3 sentence plain-English overview.",
+          },
+          analogy: {
+            type: "string",
+            description: "A relatable everyday analogy explaining the core idea.",
+          },
           steps: {
             type: "array",
             items: {
@@ -173,9 +228,17 @@ app.post("/api/explain", async (req: Request, res: Response) => {
                 stepNumber: { type: "integer" },
                 heading: { type: "string" },
                 explanation: { type: "string" },
-                keyPoint: { type: "string", description: "One crisp takeaway sentence for this step." },
+                keyPoint: {
+                  type: "string",
+                  description: "One crisp takeaway sentence for this step.",
+                },
               },
-              required: ["stepNumber", "heading", "explanation", "keyPoint"],
+              required: [
+                "stepNumber",
+                "heading",
+                "explanation",
+                "keyPoint",
+              ],
             },
           },
           keyTerms: {
@@ -219,17 +282,25 @@ app.post("/api/explain", async (req: Request, res: Response) => {
 app.post("/api/notes", async (req: Request, res: Response) => {
   try {
     const sourceText =
-      typeof req.body?.sourceText === "string" ? req.body.sourceText.trim() : "";
-    const subject = typeof req.body?.subject === "string" ? req.body.subject.trim() : "";
+      typeof req.body?.sourceText === "string"
+        ? req.body.sourceText.trim()
+        : "";
+
+    const subject =
+      typeof req.body?.subject === "string" ? req.body.subject.trim() : "";
+
     const format =
       req.body?.format === "cheatsheet" || req.body?.format === "flashcards"
         ? req.body.format
         : "revision";
 
     if (sourceText.length < 3) {
-      res.status(400).json({ error: "Please enter a topic or paste your lecture text." });
+      res.status(400).json({
+        error: "Please enter a topic or paste your lecture text.",
+      });
       return;
     }
+
     if (sourceText.length > 15000) {
       res.status(400).json({
         error: "Input text is too long. Please keep it under 15,000 characters.",
@@ -245,12 +316,12 @@ app.post("/api/notes", async (req: Request, res: Response) => {
           : "Format style: Balanced Revision Notes. Organize clearly into 3 to 5 logical sections with crisp, easy-to-remember bullet points plus 4 to 5 flashcards.";
 
     const prompt = [
-      `Create short, useful college study revision notes based on the following topic or material:`,
+      "Create short, useful college study revision notes based on the following topic or material:",
       subject ? `Subject: ${subject}` : "",
       formatInstruction,
-      `---`,
+      "---",
       sourceText,
-      `---`,
+      "---",
       "Make sure every bullet point is concise, accurate, and easy to revise the night before an exam.",
     ]
       .filter(Boolean)
@@ -265,7 +336,10 @@ app.post("/api/notes", async (req: Request, res: Response) => {
         type: "object",
         properties: {
           title: { type: "string" },
-          overview: { type: "string", description: "One or two sentence summary of what these notes cover." },
+          overview: {
+            type: "string",
+            description: "One or two sentence summary of what these notes cover.",
+          },
           sections: {
             type: "array",
             items: {
@@ -305,10 +379,18 @@ app.post("/api/notes", async (req: Request, res: Response) => {
           quickRecall: {
             type: "array",
             items: { type: "string" },
-            description: "3 rapid self-check questions students should be able to answer without looking.",
+            description:
+              "3 rapid self-check questions students should be able to answer without looking.",
           },
         },
-        required: ["title", "overview", "sections", "keyTerms", "flashcards", "quickRecall"],
+        required: [
+          "title",
+          "overview",
+          "sections",
+          "keyTerms",
+          "flashcards",
+          "quickRecall",
+        ],
       },
     });
 
@@ -322,21 +404,34 @@ app.post("/api/notes", async (req: Request, res: Response) => {
 // 3. MCQ Quiz Generator
 app.post("/api/quiz", async (req: Request, res: Response) => {
   try {
-    const topic = typeof req.body?.topic === "string" ? req.body.topic.trim() : "";
-    const subject = typeof req.body?.subject === "string" ? req.body.subject.trim() : "";
+    const topic =
+      typeof req.body?.topic === "string" ? req.body.topic.trim() : "";
+
+    const subject =
+      typeof req.body?.subject === "string" ? req.body.subject.trim() : "";
+
     const difficulty =
       req.body?.difficulty === "easy" || req.body?.difficulty === "hard"
         ? req.body.difficulty
         : "medium";
+
     const rawCount = Number(req.body?.count);
-    const count = Number.isFinite(rawCount) ? Math.min(8, Math.max(3, Math.round(rawCount))) : 5;
+
+    const count = Number.isFinite(rawCount)
+      ? Math.min(8, Math.max(3, Math.round(rawCount)))
+      : 5;
 
     if (topic.length < 2) {
-      res.status(400).json({ error: "Please enter a topic for the quiz." });
+      res.status(400).json({
+        error: "Please enter a topic for the quiz.",
+      });
       return;
     }
+
     if (topic.length > 500) {
-      res.status(400).json({ error: "Please keep the quiz topic under 500 characters." });
+      res.status(400).json({
+        error: "Please keep the quiz topic under 500 characters.",
+      });
       return;
     }
 
@@ -370,7 +465,7 @@ app.post("/api/quiz", async (req: Request, res: Response) => {
       schema: {
         type: "object",
         properties: {
-          title: { type: "string", description: "Short title for this quiz." },
+          title: { type: "string" },
           questions: {
             type: "array",
             items: {
@@ -392,7 +487,13 @@ app.post("/api/quiz", async (req: Request, res: Response) => {
                   description: "Clear explanation of why the correct option is right.",
                 },
               },
-              required: ["id", "question", "options", "correctIndex", "explanation"],
+              required: [
+                "id",
+                "question",
+                "options",
+                "correctIndex",
+                "explanation",
+              ],
             },
           },
         },
@@ -400,13 +501,16 @@ app.post("/api/quiz", async (req: Request, res: Response) => {
       },
     });
 
-    // Normalize indices and ensure exactly 4 options safely
     const normalizedQuestions = (data.questions || []).map((q, idx) => {
       const options = Array.isArray(q.options) ? q.options.slice(0, 4) : [];
+
       const correctIndex =
-        typeof q.correctIndex === "number" && q.correctIndex >= 0 && q.correctIndex < options.length
+        typeof q.correctIndex === "number" &&
+        q.correctIndex >= 0 &&
+        q.correctIndex < options.length
           ? q.correctIndex
           : 0;
+
       return {
         id: idx + 1,
         question: q.question,
@@ -426,17 +530,26 @@ app.post("/api/quiz", async (req: Request, res: Response) => {
   }
 });
 
-// 4. Doubt Solver (multi-turn context via stateless transcript)
+// 4. Doubt Solver
 app.post("/api/doubt", async (req: Request, res: Response) => {
   try {
-    const message = typeof req.body?.message === "string" ? req.body.message.trim() : "";
-    const subject = typeof req.body?.subject === "string" ? req.body.subject.trim() : "";
-    const rawHistory: unknown[] = Array.isArray(req.body?.history) ? req.body.history : [];
+    const message =
+      typeof req.body?.message === "string" ? req.body.message.trim() : "";
+
+    const subject =
+      typeof req.body?.subject === "string" ? req.body.subject.trim() : "";
+
+    const rawHistory: unknown[] = Array.isArray(req.body?.history)
+      ? req.body.history
+      : [];
 
     if (message.length < 2) {
-      res.status(400).json({ error: "Please type your question before sending." });
+      res.status(400).json({
+        error: "Please type your question before sending.",
+      });
       return;
     }
+
     if (message.length > 3000) {
       res.status(400).json({
         error: "Please keep your question under 3,000 characters.",
@@ -460,7 +573,8 @@ app.post("/api/doubt", async (req: Request, res: Response) => {
         ? [
             "Conversation so far:",
             ...recentHistory.map(
-              (item) => `${item.role === "user" ? "Student" : "Tutor"}: ${item.text.slice(0, 800)}`
+              (item) =>
+                `${item.role === "user" ? "Student" : "Tutor"}: ${item.text.slice(0, 800)}`
             ),
             "",
           ].join("\n")
@@ -484,23 +598,34 @@ app.post("/api/doubt", async (req: Request, res: Response) => {
       schema: {
         type: "object",
         properties: {
-          answer: { type: "string", description: "Direct, easy-to-read explanation answering the student's question." },
+          answer: {
+            type: "string",
+            description: "Direct, easy-to-read explanation answering the student's question.",
+          },
           keySteps: {
             type: "array",
             items: { type: "string" },
-            description: "Ordered reasoning steps or key points (2 to 5 short items, or empty array for very brief questions).",
+            description:
+              "Ordered reasoning steps or key points (2 to 5 short items, or empty array for very brief questions).",
           },
           example: {
             type: "string",
-            description: "One short concrete example, formula walkthrough, or analogy (empty string if unnecessary).",
+            description:
+              "One short concrete example, formula walkthrough, or analogy (empty string if unnecessary).",
           },
           followUpSuggestions: {
             type: "array",
             items: { type: "string" },
-            description: "2 to 3 short follow-up questions the student can click to learn deeper.",
+            description:
+              "2 to 3 short follow-up questions the student can click to learn deeper.",
           },
         },
-        required: ["answer", "keySteps", "example", "followUpSuggestions"],
+        required: [
+          "answer",
+          "keySteps",
+          "example",
+          "followUpSuggestions",
+        ],
       },
     });
 
@@ -517,14 +642,18 @@ async function startServer() {
 
   if (!isProd) {
     const { createServer: createViteServer } = await import("vite");
+
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: "spa",
     });
+
     app.use(vite.middlewares);
   } else {
     const distPath = path.resolve(__dirname, "dist");
+
     app.use(express.static(distPath));
+
     app.get("*", (_req: Request, res: Response) => {
       res.sendFile(path.join(distPath, "index.html"));
     });

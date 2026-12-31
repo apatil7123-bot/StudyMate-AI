@@ -1,5 +1,7 @@
 # StudyMate-AI 🚀
+## Project Preview
 
+![StudyMate-AI Homepage](studymate-homepage.png)
 ### Your AI-Powered Learning Companion
 
 StudyMate-AI is an AI-powered study assistant designed to help students understand difficult topics through simple explanations using Google Gemini AI.

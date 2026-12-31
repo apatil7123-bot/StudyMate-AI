@@ -1,20 +1,43 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
-</div>
+# StudyMate-AI 🚀
 
-# Run and deploy your AI Studio app
+### Your AI-Powered Learning Companion
 
-This contains everything you need to run your app locally.
+StudyMate-AI is an AI-powered study assistant designed to help students understand difficult topics through simple explanations using Google Gemini AI.
 
-View your app in AI Studio: https://ai.studio/apps/00413777-a8c1-4ee3-84af-923339ce688e
+## ✨ Features
 
-## Run Locally
+- 🤖 AI-powered topic explanations
+- 📚 Helps students understand study topics
+- 💡 Simple and easy-to-understand responses
+- ⚡ Fast AI-generated explanations
+- 📱 User-friendly interface
+- 🎓 Designed for students and learners
 
-**Prerequisites:**  Node.js
+## 🛠️ Technologies Used
 
+- Google Gemini AI
+- Google AI Studio
+- React / TypeScript (if included in the project)
+- Node.js (if included in the project)
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+## 🚀 Project Purpose
+
+The main goal of StudyMate-AI is to make learning easier, faster and more accessible with the help of Artificial Intelligence.
+
+## 👨‍💻 Developer
+
+**Aditya Sachin Patil**
+
+Computer Engineering Student  
+TKIET Warananagar
+
+- LinkedIn: https://www.linkedin.com/in/aditya-patil-198226383/
+- GitHub: [apatil7123-bot](https://github.com/apatil7123-bot)
+
+## 📌 Project Status
+
+Actively developed as a student project.
+
+---
+
+⭐ If you find this project useful, consider giving it a star!
